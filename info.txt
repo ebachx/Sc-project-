@@ -1,4 +1,4 @@
-Technická dokumentace — 8. 5.
+Technická dokumentace - 8. 5.
 Opravené chyby
 
 Hodnota login_manager.login_view byla změněna z 'login' na 'admin_login'.
@@ -39,7 +39,7 @@ new_station.html
 
 Nově vytvořená šablona formuláře pro vytváření stanic.
 
-Styly zatím nebyly implementovány — plánuje se jejich doplnění v pozdější fázi vývoje.
+Styly zatím nebyly implementovány - plánuje se jejich doplnění v pozdější fázi vývoje.
 
 Další informace
 
@@ -51,3 +51,68 @@ není potřeba uchovávat je trvale v systému,
 při změně domény lze okamžitě generovat nové QR kódy bez další konfigurace.
 
 Flask automaticky rozpoznává aktuální doménu pomocí funkce request.host_url.
+
+
+
+
+Technická dokumentace - 4. 7.
+Přidané routy
+
+GET /scan
+
+Veřejný route se šablonou pro skenování QR kódu kamerou prohlížeče. Zvyšuje uživatelský komfort, protože není nutné otevírat externí aplikace.
+
+Skenování zajišťuje knihovna html5-qrcode načtená z CDN, žádná vlastní implementace dekódování QR kódu není potřeba.
+
+Po úspěšném naskenování prohlížeč přesměruje přímo na URL zakódovanou v QR kódu.
+
+GET / (upraveno)
+
+Route index nově přijímá volitelný parametr ?category=.
+
+Pokud je parametr zadán, dotaz na stanice se filtruje pomocí Station.categories.any(Category.id == category_id), filtrování tedy probíhá na úrovni SQL dotazu, ne až v šabloně.
+
+Do šablony se navíc předává seznam všech kategorií pro vykreslení filtru.
+
+GET /admin/categories
+
+Výpis všech kategorií v administraci.
+
+GET/POST /admin/categories/new
+
+Route pro vytvoření nové kategorie (název, ikona, barva, popis).
+
+GET/POST /admin/categories/edit/
+
+Route pro úpravu existující kategorie.
+
+POST /admin/categories/delete/
+
+Route pro odstranění kategorie.
+
+Nové soubory
+scan.html
+
+Šablona se skenerem QR kódů.
+
+Styly zatím nebyly implementovány, stejně jako u new_station.html. Plánuje se jejich doplnění v poslední fázi, až bude web připraven k provozu.
+
+categories.html, new_category.html, edit_category.html
+
+Šablony pro CRUD kategorií v administraci, postavené podle stejného vzoru jako new_station.html.
+
+Upravené soubory
+index.html
+
+Přidán seznam kategorií jako odkazy pro filtrování a odkaz na /scan.
+
+dashboard.html
+
+Přidán odkaz do sekce správy kategorií.
+
+Další informace
+
+Do modelu Category ani Station nebyly přidány žádné nové sloupce, CRUD kategorií pracuje s existujícími poli (name, icon, color, description).
+
+Mazání kategorie (delete_category) neřeší, co se stane se stanicemi, které na ni odkazovaly přes M:N tabulku station_categories - vazba se prostě smaže spolu s kategorií.
+

@@ -40,11 +40,16 @@ def admin_required(f):
  
  
 #--------------------------VISITOR
-
+ 
 @app.route('/')
 def index():
-    stations = Station.query.filter_by(is_active=True).order_by(Station.order).all()
-    return render_template('visitor/index.html', stations=stations)
+    category_id = request.args.get('category', type=int)
+    query = Station.query.filter_by(is_active=True)
+    if category_id:
+        query = query.filter(Station.categories.any(Category.id == category_id))
+    stations = query.order_by(Station.order).all()
+    categories = Category.query.all()
+    return render_template('visitor/index.html', stations=stations, categories=categories, selected_category=category_id)
  
  
 @app.route('/station/<int:station_id>')
@@ -70,6 +75,11 @@ def station_detail(station_id):
 def qr_redirect(qr_code):
     station = Station.query.filter_by(qr_code=qr_code).first_or_404()
     return redirect(url_for('station_detail', station_id=station.id))
+ 
+ 
+@app.route('/scan')
+def scan():
+    return render_template('visitor/scan.html')
  
  
 #--------------------------AUTH--------------------------
@@ -215,6 +225,59 @@ def download_qr(station_id):
     buf.seek(0)
     return send_file(buf, mimetype='image/png',
                      download_name=f"qr_{station.room_number}.png")
+ 
+ 
+@app.route('/admin/categories')
+@login_required
+@admin_required
+def categories():
+    all_categories = Category.query.all()
+    return render_template('admin/categories.html', categories=all_categories)
+ 
+ 
+@app.route('/admin/categories/new', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def new_category():
+    if request.method == 'POST':
+        category = Category(
+            name=request.form.get('name'),
+            description=request.form.get('description'),
+            icon=request.form.get('icon') or '📌',
+            color=request.form.get('color') or '#3B82F6'
+        )
+        db.session.add(category)
+        db.session.commit()
+        flash('Kategorie byla vytvořena!', 'success')
+        return redirect(url_for('categories'))
+    return render_template('admin/new_category.html')
+ 
+ 
+@app.route('/admin/categories/edit/<int:category_id>', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def edit_category(category_id):
+    category = Category.query.get_or_404(category_id)
+    if request.method == 'POST':
+        category.name = request.form.get('name')
+        category.description = request.form.get('description')
+        category.icon = request.form.get('icon')
+        category.color = request.form.get('color')
+        db.session.commit()
+        flash('Kategorie byla upravena!', 'success')
+        return redirect(url_for('categories'))
+    return render_template('admin/edit_category.html', category=category)
+ 
+ 
+@app.route('/admin/categories/delete/<int:category_id>', methods=['POST'])
+@login_required
+@admin_required
+def delete_category(category_id):
+    category = Category.query.get_or_404(category_id)
+    db.session.delete(category)
+    db.session.commit()
+    flash('Kategorie byla smazána.', 'success')
+    return redirect(url_for('categories'))
  
  
 if __name__ == '__main__':
