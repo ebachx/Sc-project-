@@ -6,36 +6,38 @@
     <title>Upravit kategorii | Admin</title>
 </head>
 <body>
- 
+
     <a href="{{ url_for('categories') }}">← Zpět na kategorie</a>
     <h1>Upravit kategorii</h1>
- 
+
     <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
         <div>
             <label for="name">Název</label>
             <input type="text" id="name" name="name" value="{{ category.name }}" required>
         </div>
- 
+
         <div>
             <label for="icon">Ikona</label>
             <input type="text" id="icon" name="icon" value="{{ category.icon }}">
         </div>
- 
+
         <div>
             <label for="color">Barva</label>
             <input type="text" id="color" name="color" value="{{ category.color }}">
         </div>
- 
+
         <div>
             <label for="description">Popis</label>
-            <textarea id="description" name="description" rows="4">{{ category.description }}</textarea>
+            <textarea id="description" name="description" rows="4">{{ category.description or '' }}</textarea>
         </div>
- 
+
         <div>
             <button type="submit">Uložit změny</button>
             <a href="{{ url_for('categories') }}">Zrušit</a>
         </div>
     </form>
- 
+
 </body>
 </html>

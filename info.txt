@@ -116,3 +116,17 @@ Do modelu Category ani Station nebyly přidány žádné nové sloupce, CRUD kat
 
 Mazání kategorie (delete_category) neřeší, co se stane se stanicemi, které na ni odkazovaly přes M:N tabulku station_categories - vazba se prostě smaže spolu s kategorií.
 
+Hlavní stránka
+Na úvodní adrese / je teď nově domovská stránka home.html. Je tam uvítání, celkový počet stanovišť, odkaz na seznam, skener QR kódů a kategorie. Seznam stanovišť s filtrem se přesunul na /stations (šablona station_list.html). Původní index.html už nepoužíváme.
+
+Úprava aktuálních informací
+Na dashboardu je teď tabulka všech stanovišť s odkazy Zobrazit, Upravit, QR kód a Smazat. Formulář pro úpravu má všechna pole normálně: vybavení, projekty, kontaktní osoba i e-mail. Přidal jsem přepínač "Zobrazit návštěvníkům" (is_active), takže jde stanoviště skrýt bez smazání. Skryté stanoviště uvidí jen přihlášený uživatel, ostatním to hodí chybu 404.
+
+Bezpečnost
+Přidal jsem ochranu CSRF přes Flask-WTF, takže všechny formuláře mají csrf_token. SECRET_KEY se teď bere z proměnné prostředí. Nahrávat jdou jen obrázky (png, jpg, jpeg, gif, webp) do velikosti 16 MB. Při úpravě stanoviště jdou smazat jen fotky, co k němu patří. Mazat stanoviště a spravovat kategorie může jen admin, učitel může stanoviště vytvářet a upravovat. Stažení QR kódu vyžaduje přihlášení. Neplatné číslo patra už nezhodí celou aplikaci. Debug se zapíná jen přes FLASK_DEBUG=1.
+
+Nová závislost
+Nově je potřeba Flask-WTF (pip install flask-wtf). Na serveru je nutné nastavit proměnné SECRET_KEY a BASE_URL.
+
+Šablony
+Nové soubory jsou home.html a station_list.html. Upravoval jsem login, dashboard, new_station, edit_station, categories, new_category a edit_category (přidán CSRF token, u dashboardu a edit_station i obsah). V station_detail a scan je přidaný odkaz zpět. Styly zatím nemáme, ty se udělají až na konec.

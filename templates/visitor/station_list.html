@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seznam stanovišť</title>
+</head>
+<body>
+    <a href="{{ url_for('index') }}">← Hlavní stránka</a>
+    <h1>Seznam stanovišť</h1>
+
+    <a href="{{ url_for('scan') }}">Naskenovat QR kód</a>
+
+    <ul>
+        <li>
+            <a href="{{ url_for('station_list') }}">Vše</a>
+        </li>
+        {% for cat in categories %}
+            <li>
+                <a href="{{ url_for('station_list', category=cat.id) }}">
+                    {{ cat.icon }} {{ cat.name }}
+                </a>
+            </li>
+        {% endfor %}
+    </ul>
+
+    <ul>
+        {% for station in stations %}
+            <li>
+                <h2>{{ station.name }}</h2>
+                <p>
+                    Místnost: {{ station.room_number }} | 
+                    Podlaží: {{ station.floor_label }}
+                </p>
+                
+                <p>Kategorie: 
+                    {% for cat in station.categories %}
+                        {{ cat.icon }} {{ cat.name }}{% if not loop.last %}, {% endif %}
+                    {% endfor %}
+                </p>
+
+                <a href="{{ url_for('station_detail', station_id=station.id) }}">Zobrazit detail</a>
+            </li>
+            <hr>
+        {% else %}
+            <li>Žádná stanoviště nebyla nalezena.</li>
+        {% endfor %}
+    </ul>
+</body>
+</html>

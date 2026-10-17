@@ -1,6 +1,3 @@
-
-
-Skenovat · HTML
 <!DOCTYPE html>
 <html lang="cs">
 <head>
@@ -10,17 +7,17 @@ Skenovat · HTML
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
-    <a href="{{ url_for('index') }}">← Zpět na seznam</a>
+    <a href="{{ url_for('index') }}">← Hlavní stránka</a>
     <h1>Naskenujte QR kód stanoviště</h1>
- 
+
     <div id="reader"></div>
- 
+
     <script>
         function onScanSuccess(decodedText, decodedResult) {
             html5QrcodeScanner.clear();
             window.location.href = decodedText;
         }
- 
+
         var html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
         html5QrcodeScanner.render(onScanSuccess);
     </script>

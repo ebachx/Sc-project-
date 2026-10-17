@@ -6,10 +6,10 @@
     <title>Kategorie | Admin</title>
 </head>
 <body>
- 
+
     <a href="{{ url_for('admin') }}">← Zpět na přehled</a>
     <h1>Kategorie</h1>
- 
+
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
             {% for category, message in messages %}
@@ -17,15 +17,16 @@
             {% endfor %}
         {% endif %}
     {% endwith %}
- 
+
     <a href="{{ url_for('new_category') }}">+ Nová kategorie</a>
- 
+
     <ul>
         {% for category in categories %}
             <li>
                 {{ category.icon }} {{ category.name }}
                 <a href="{{ url_for('edit_category', category_id=category.id) }}">Upravit</a>
-                <form method="POST" action="{{ url_for('delete_category', category_id=category.id) }}">
+                <form method="POST" action="{{ url_for('delete_category', category_id=category.id) }}" onsubmit="return confirm('Opravdu smazat kategorii?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit">Smazat</button>
                 </form>
             </li>
@@ -33,6 +34,6 @@
             <li>Žádné kategorie nebyly nalezeny.</li>
         {% endfor %}
     </ul>
- 
+
 </body>
 </html>

@@ -1,36 +1,74 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upravit stanoviště | Admin</title>
+</head>
+<body>
 <div class="editor-container">
     <a href="{{ url_for('admin') }}">← Zpět na přehled</a>
     
     <h1>Upravit stanoviště</h1>
 
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
     <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
         <div>
             <label>Název stanoviště</label>
             <input type="text" name="name" value="{{ station.name }}" required>
         </div>
 
         <div>
-            <label>Patro (0 = Přízemí)</label>
+            <label>Patro (0 = Přízemí, -1 = Suterén)</label>
             <input type="number" name="floor" value="{{ station.floor }}">
         </div>
 
         <div>
             <label>Číslo místnosti</label>
-            <input type="text" name="room_number" value="{{ station.room_number }}">
+            <input type="text" name="room_number" value="{{ station.room_number or '' }}">
         </div>
 
         <div>
             <label>Popis</label>
-            <textarea name="description" rows="6">{{ station.description }}</textarea>
+            <textarea name="description" rows="6">{{ station.description or '' }}</textarea>
         </div>
-         <div>
+
+        <div>
+            <label>Vybavení</label>
+            <textarea name="equipment" rows="4">{{ station.equipment or '' }}</textarea>
+        </div>
+
+        <div>
+            <label>Projekty</label>
+            <textarea name="projects" rows="4">{{ station.projects or '' }}</textarea>
+        </div>
+
+        <div>
             <label>Kontaktní osoba</label>
-            <textarea name="contact_person" rows="6">{{ station.contact_person }}</textarea>
+            <input type="text" name="contact_person" value="{{ station.contact_person or '' }}">
         </div>
+
         <div>
             <label>Kontaktní email</label>
-            <textarea name="contact_email" rows="6">{{ station.contact_email }}</textarea>
+            <input type="email" name="contact_email" value="{{ station.contact_email or '' }}">
         </div>
+
+        <div>
+            <label>
+                <input type="checkbox" name="is_active" {% if station.is_active %} checked {% endif %}>
+                Zobrazit návštěvníkům
+            </label>
+        </div>
+
         <div>
             <label>Aktuální galerie (označte pro smazání)</label>
             <div>
@@ -43,22 +81,18 @@
             </div>
         </div>
 
-
-
-<div>
-    <label>Kategorie</label>
-    <div>
-        {% for category in all_categories %}
-        <div style="display: inline-block; margin: 10px;">
-            <span>{{ category.name }}</span><br>
-            <input type="checkbox" name="categories" value="{{ category.id }}" 
-                {% if category.id in station_category_ids %} checked {% endif %}>
+        <div>
+            <label>Kategorie</label>
+            <div>
+                {% for category in all_categories %}
+                <div style="display: inline-block; margin: 10px;">
+                    <span>{{ category.name }}</span><br>
+                    <input type="checkbox" name="categories" value="{{ category.id }}" 
+                        {% if category.id in station_category_ids %} checked {% endif %}>
+                </div>
+                {% endfor %}
+            </div>
         </div>
-        {% endfor %}
-    </div>
-</div>
-
-
 
         <div>
             <label>Přidat nové fotografie</label>
@@ -70,5 +104,7 @@
     </form>
     <a href="{{ url_for('download_qr', station_id=station.id) }}">
         <button style="margin-top: 20px;">Stáhnout QR kód</button>
-</a>
+    </a>
 </div>
+</body>
+</html>

@@ -4,6 +4,7 @@ import uuid
  
 from flask import Flask, render_template, request, redirect, url_for, flash, send_file, abort
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
+from flask_wtf.csrf import CSRFProtect
 from functools import wraps
 import qrcode
  
@@ -12,11 +13,17 @@ from models import db, User, Category, Station, StationImage
 app = Flask(__name__)
  
 basedir = os.path.abspath(os.path.dirname(__file__))
-app.config['SECRET_KEY'] = 'tajne-heslo-pro-vyvoj'
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'tajne-heslo-pro-vyvoj')
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'database.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+ 
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
  
 db.init_app(app)
+CSRFProtect(app)
  
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -39,22 +46,60 @@ def admin_required(f):
     return decorated_function
  
  
-#--------------------------VISITOR
+def admin_only(f):
+    @wraps(f)
+    def decorated_function(*args, **kwargs):
+        if not current_user.is_authenticated or not current_user.is_admin:
+            abort(403)
+        return f(*args, **kwargs)
+    return decorated_function
  
+ 
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+ 
+ 
+def save_photos(station, files):
+    skipped = 0
+    for file in files:
+        if not file or file.filename == '':
+            continue
+        if not allowed_file(file.filename):
+            skipped += 1
+            continue
+        ext = file.filename.rsplit('.', 1)[1].lower()
+        filename = f"{uuid.uuid4().hex}.{ext}"
+        file.save(os.path.join(app.root_path, 'static', 'uploads', filename))
+        db.session.add(StationImage(filename=filename, station_id=station.id))
+    if skipped:
+        flash('Některé soubory nebyly nahrány, povoleny jsou pouze obrázky.', 'error')
+ 
+ 
+#--------------------------VISITOR
+
 @app.route('/')
 def index():
+    categories = Category.query.all()
+    stations_count = Station.query.filter_by(is_active=True).count()
+    return render_template('visitor/home.html', categories=categories, stations_count=stations_count)
+ 
+ 
+@app.route('/stations')
+def station_list():
     category_id = request.args.get('category', type=int)
     query = Station.query.filter_by(is_active=True)
     if category_id:
         query = query.filter(Station.categories.any(Category.id == category_id))
     stations = query.order_by(Station.order).all()
     categories = Category.query.all()
-    return render_template('visitor/index.html', stations=stations, categories=categories, selected_category=category_id)
+    return render_template('visitor/station_list.html', stations=stations, categories=categories, selected_category=category_id)
  
  
 @app.route('/station/<int:station_id>')
 def station_detail(station_id):
     station = Station.query.get_or_404(station_id)
+    if not station.is_active and not current_user.is_authenticated:
+        abort(404)
     cat_ids = [cat.id for cat in station.categories]
     related = []
     if cat_ids:
@@ -121,7 +166,7 @@ def new_station():
     if request.method == 'POST':
         station = Station(
             name=request.form.get('name'),
-            floor=int(request.form.get('floor', 0)),
+            floor=request.form.get('floor', 0, type=int),
             room_number=request.form.get('room_number'),
             description=request.form.get('description'),
             equipment=request.form.get('equipment'),
@@ -136,12 +181,7 @@ def new_station():
         db.session.add(station)
         db.session.commit()
  
-        for file in request.files.getlist('new_photos'):
-            if file and file.filename != '':
-                ext = os.path.splitext(file.filename)[1]
-                filename = f"{uuid.uuid4().hex}{ext}"
-                file.save(os.path.join(app.root_path, 'static', 'uploads', filename))
-                db.session.add(StationImage(filename=filename, station_id=station.id))
+        save_photos(station, request.files.getlist('new_photos'))
         db.session.commit()
  
         flash('Stanoviště bylo vytvořeno!', 'success')
@@ -162,28 +202,24 @@ def edit_station(station_id):
         station.categories = Category.query.filter(Category.id.in_(selected_ids)).all()
  
         station.name = request.form.get('name')
-        station.floor = int(request.form.get('floor', 0))
+        station.floor = request.form.get('floor', 0, type=int)
         station.room_number = request.form.get('room_number')
         station.description = request.form.get('description')
         station.equipment = request.form.get('equipment')
         station.projects = request.form.get('projects')
         station.contact_person = request.form.get('contact_person')
         station.contact_email = request.form.get('contact_email')
+        station.is_active = 'is_active' in request.form
  
         for photo_id in request.form.getlist('delete_photos'):
-            photo = StationImage.query.get(int(photo_id))
+            photo = StationImage.query.filter_by(id=int(photo_id), station_id=station.id).first()
             if photo:
                 file_path = os.path.join(app.root_path, 'static', 'uploads', photo.filename)
                 if os.path.exists(file_path):
                     os.remove(file_path)
                 db.session.delete(photo)
  
-        for file in request.files.getlist('new_photos'):
-            if file and file.filename != '':
-                ext = os.path.splitext(file.filename)[1]
-                filename = f"{uuid.uuid4().hex}{ext}"
-                file.save(os.path.join(app.root_path, 'static', 'uploads', filename))
-                db.session.add(StationImage(filename=filename, station_id=station.id))
+        save_photos(station, request.files.getlist('new_photos'))
  
         db.session.commit()
         flash('Data updated!', 'success')
@@ -199,7 +235,7 @@ def edit_station(station_id):
  
 @app.route('/admin/station/delete/<int:station_id>', methods=['POST'])
 @login_required
-@admin_required
+@admin_only
 def delete_station(station_id):
     station = Station.query.get_or_404(station_id)
     for img in station.images:
@@ -214,6 +250,7 @@ def delete_station(station_id):
  
 @app.route('/admin/station/<int:station_id>/qr')
 @login_required
+@admin_required
 def download_qr(station_id):
     station = Station.query.get_or_404(station_id)
     base_url = os.environ.get('BASE_URL', request.host_url.rstrip('/'))
@@ -229,7 +266,7 @@ def download_qr(station_id):
  
 @app.route('/admin/categories')
 @login_required
-@admin_required
+@admin_only
 def categories():
     all_categories = Category.query.all()
     return render_template('admin/categories.html', categories=all_categories)
@@ -237,7 +274,7 @@ def categories():
  
 @app.route('/admin/categories/new', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@admin_only
 def new_category():
     if request.method == 'POST':
         category = Category(
@@ -255,7 +292,7 @@ def new_category():
  
 @app.route('/admin/categories/edit/<int:category_id>', methods=['GET', 'POST'])
 @login_required
-@admin_required
+@admin_only
 def edit_category(category_id):
     category = Category.query.get_or_404(category_id)
     if request.method == 'POST':
@@ -271,7 +308,7 @@ def edit_category(category_id):
  
 @app.route('/admin/categories/delete/<int:category_id>', methods=['POST'])
 @login_required
-@admin_required
+@admin_only
 def delete_category(category_id):
     category = Category.query.get_or_404(category_id)
     db.session.delete(category)
@@ -281,4 +318,4 @@ def delete_category(category_id):
  
  
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1')

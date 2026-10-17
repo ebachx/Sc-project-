@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Den otevřených dveří</title>
+</head>
+<body>
+    <h1>Den otevřených dveří</h1>
+    <p>Vítejte! Prohlédněte si stanoviště školy nebo naskenujte QR kód přímo na místě.</p>
+    <p>Aktuálně je k prohlídce {{ stations_count }} stanovišť.</p>
+
+    <nav>
+        <a href="{{ url_for('station_list') }}">Seznam stanovišť</a>
+        <a href="{{ url_for('scan') }}">Naskenovat QR kód</a>
+    </nav>
+
+    <h2>Podle zájmu</h2>
+    <ul>
+        {% for cat in categories %}
+            <li>
+                <a href="{{ url_for('station_list', category=cat.id) }}">
+                    {{ cat.icon }} {{ cat.name }}
+                </a>
+                {% if cat.description %}
+                    <p>{{ cat.description }}</p>
+                {% endif %}
+            </li>
+        {% else %}
+            <li>Žádné kategorie nejsou k dispozici.</li>
+        {% endfor %}
+    </ul>
+
+    <nav>
+        <a href="{{ url_for('admin_login') }}">Administrace</a>
+    </nav>
+</body>
+</html>
