@@ -33,6 +33,11 @@
         </div>
 
         <div>
+            <label>Pořadí ve výpisu</label>
+            <input type="number" name="order" value="{{ station.order or 0 }}">
+        </div>
+
+        <div>
             <label>Číslo místnosti</label>
             <input type="text" name="room_number" value="{{ station.room_number or '' }}">
         </div>
@@ -63,6 +68,11 @@
         </div>
 
         <div>
+            <label>Odkaz na video (YouTube, Vimeo nebo přímý odkaz na .mp4)</label>
+            <input type="url" name="video_url" value="{{ station.video_url or '' }}" placeholder="https://">
+        </div>
+
+        <div>
             <label>
                 <input type="checkbox" name="is_active" {% if station.is_active %} checked {% endif %}>
                 Zobrazit návštěvníkům
@@ -70,11 +80,37 @@
         </div>
 
         <div>
-            <label>Aktuální galerie (označte pro smazání)</label>
+            <label>Aktuální odkazy (označte pro smazání)</label>
+            <div>
+                {% for link in station.links %}
+                <div>
+                    <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.title }}</a>
+                    <input type="checkbox" name="delete_links" value="{{ link.id }}"> Smazat
+                </div>
+                {% else %}
+                <p>Zatím žádné odkazy.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div>
+            <label>Přidat nové odkazy</label>
+            <div id="new-links">
+                <div>
+                    <input type="text" name="new_link_title" placeholder="Název odkazu">
+                    <input type="url" name="new_link_url" placeholder="https://">
+                </div>
+            </div>
+            <button type="button" onclick="addLinkRow()">+ Další odkaz</button>
+        </div>
+
+        <div>
+            <label>Aktuální galerie (hlavní fotografie a mazání)</label>
             <div>
                 {% for img in station.images %}
                 <div style="display: inline-block; margin: 10px;">
                     <img src="{{ url_for('static', filename='uploads/' + img.filename) }}" width="100"><br>
+                    <input type="radio" name="primary_photo" value="{{ img.id }}" {% if station.primary_image and station.primary_image.id == img.id %} checked {% endif %}> Hlavní<br>
                     <input type="checkbox" name="delete_photos" value="{{ img.id }}"> Smazat
                 </div>
                 {% endfor %}
@@ -106,5 +142,13 @@
         <button style="margin-top: 20px;">Stáhnout QR kód</button>
     </a>
 </div>
+
+<script>
+    function addLinkRow() {
+        var row = document.querySelector('#new-links div').cloneNode(true);
+        row.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+        document.getElementById('new-links').appendChild(row);
+    }
+</script>
 </body>
 </html>

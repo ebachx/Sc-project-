@@ -1,6 +1,7 @@
 import os
 import io
 import uuid
+from urllib.parse import urlparse
  
 from flask import Flask, render_template, request, redirect, url_for, flash, send_file, abort
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
@@ -8,7 +9,7 @@ from flask_wtf.csrf import CSRFProtect
 from functools import wraps
 import qrcode
  
-from models import db, User, Category, Station, StationImage
+from models import db, User, Category, Station, StationImage, StationLink
  
 app = Flask(__name__)
  
@@ -21,6 +22,8 @@ app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
  
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
+ALLOWED_ROLES = ('teacher', 'admin')
+MIN_PASSWORD_LENGTH = 8
  
 db.init_app(app)
 CSRFProtect(app)
@@ -59,6 +62,11 @@ def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
  
  
+def is_valid_url(url):
+    parsed = urlparse(url)
+    return parsed.scheme in ('http', 'https') and bool(parsed.netloc)
+ 
+ 
 def save_photos(station, files):
     skipped = 0
     for file in files:
@@ -73,6 +81,28 @@ def save_photos(station, files):
         db.session.add(StationImage(filename=filename, station_id=station.id))
     if skipped:
         flash('Některé soubory nebyly nahrány, povoleny jsou pouze obrázky.', 'error')
+ 
+ 
+def set_video_url(station, value):
+    value = (value or '').strip()
+    if not value:
+        station.video_url = None
+    elif is_valid_url(value):
+        station.video_url = value
+    else:
+        flash('Neplatný odkaz na video, musí začínat http:// nebo https://.', 'error')
+ 
+ 
+def save_links(station, titles, urls):
+    for title, url in zip(titles, urls):
+        title = title.strip()
+        url = url.strip()
+        if not url:
+            continue
+        if not is_valid_url(url):
+            flash(f'Odkaz "{url}" nebyl uložen, musí začínat http:// nebo https://.', 'error')
+            continue
+        db.session.add(StationLink(station_id=station.id, title=title or url, url=url))
  
  
 #--------------------------VISITOR
@@ -149,6 +179,28 @@ def admin_logout():
     return redirect(url_for('index'))
  
  
+@app.route('/admin/password', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def change_password():
+    if request.method == 'POST':
+        current_password = request.form.get('current_password', '')
+        new_password = request.form.get('new_password', '')
+        confirm_password = request.form.get('confirm_password', '')
+        if not current_user.check_password(current_password):
+            flash('Současné heslo není správné.', 'error')
+        elif len(new_password) < MIN_PASSWORD_LENGTH:
+            flash(f'Nové heslo musí mít alespoň {MIN_PASSWORD_LENGTH} znaků.', 'error')
+        elif new_password != confirm_password:
+            flash('Hesla se neshodují.', 'error')
+        else:
+            current_user.set_password(new_password)
+            db.session.commit()
+            flash('Heslo bylo změněno.', 'success')
+            return redirect(url_for('admin'))
+    return render_template('admin/change_password.html')
+ 
+ 
 #---------------------------------ADMIN
  
 @app.route('/admin')
@@ -167,6 +219,7 @@ def new_station():
         station = Station(
             name=request.form.get('name'),
             floor=request.form.get('floor', 0, type=int),
+            order=request.form.get('order', 0, type=int),
             room_number=request.form.get('room_number'),
             description=request.form.get('description'),
             equipment=request.form.get('equipment'),
@@ -175,6 +228,7 @@ def new_station():
             contact_email=request.form.get('contact_email'),
             qr_code=uuid.uuid4().hex[:12]
         )
+        set_video_url(station, request.form.get('video_url'))
         selected_ids = [int(i) for i in request.form.getlist('categories')]
         station.categories = Category.query.filter(Category.id.in_(selected_ids)).all()
  
@@ -182,6 +236,7 @@ def new_station():
         db.session.commit()
  
         save_photos(station, request.files.getlist('new_photos'))
+        save_links(station, request.form.getlist('new_link_title'), request.form.getlist('new_link_url'))
         db.session.commit()
  
         flash('Stanoviště bylo vytvořeno!', 'success')
@@ -203,6 +258,7 @@ def edit_station(station_id):
  
         station.name = request.form.get('name')
         station.floor = request.form.get('floor', 0, type=int)
+        station.order = request.form.get('order', 0, type=int)
         station.room_number = request.form.get('room_number')
         station.description = request.form.get('description')
         station.equipment = request.form.get('equipment')
@@ -210,6 +266,7 @@ def edit_station(station_id):
         station.contact_person = request.form.get('contact_person')
         station.contact_email = request.form.get('contact_email')
         station.is_active = 'is_active' in request.form
+        set_video_url(station, request.form.get('video_url'))
  
         for photo_id in request.form.getlist('delete_photos'):
             photo = StationImage.query.filter_by(id=int(photo_id), station_id=station.id).first()
@@ -219,7 +276,18 @@ def edit_station(station_id):
                     os.remove(file_path)
                 db.session.delete(photo)
  
+        primary_id = request.form.get('primary_photo', type=int)
+        if primary_id:
+            for img in station.images:
+                img.is_primary = (img.id == primary_id)
+ 
+        for link_id in request.form.getlist('delete_links'):
+            link = StationLink.query.filter_by(id=int(link_id), station_id=station.id).first()
+            if link:
+                db.session.delete(link)
+ 
         save_photos(station, request.files.getlist('new_photos'))
+        save_links(station, request.form.getlist('new_link_title'), request.form.getlist('new_link_url'))
  
         db.session.commit()
         flash('Data updated!', 'success')
@@ -317,5 +385,56 @@ def delete_category(category_id):
     return redirect(url_for('categories'))
  
  
+@app.route('/admin/users')
+@login_required
+@admin_only
+def users():
+    all_users = User.query.order_by(User.username).all()
+    return render_template('admin/users.html', users=all_users)
+ 
+ 
+@app.route('/admin/users/new', methods=['GET', 'POST'])
+@login_required
+@admin_only
+def new_user():
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        email = request.form.get('email', '').strip()
+        password = request.form.get('password', '')
+        role = request.form.get('role', 'teacher')
+        if role not in ALLOWED_ROLES:
+            role = 'teacher'
+        if not username or not email:
+            flash('Vyplňte uživatelské jméno a e-mail.', 'error')
+        elif len(password) < MIN_PASSWORD_LENGTH:
+            flash(f'Heslo musí mít alespoň {MIN_PASSWORD_LENGTH} znaků.', 'error')
+        elif User.query.filter_by(username=username).first():
+            flash('Uživatelské jméno už existuje.', 'error')
+        elif User.query.filter_by(email=email).first():
+            flash('Uživatel s tímto e-mailem už existuje.', 'error')
+        else:
+            user = User(username=username, email=email, role=role)
+            user.set_password(password)
+            db.session.add(user)
+            db.session.commit()
+            flash('Uživatel byl vytvořen!', 'success')
+            return redirect(url_for('users'))
+    return render_template('admin/new_user.html')
+ 
+ 
+@app.route('/admin/users/delete/<int:user_id>', methods=['POST'])
+@login_required
+@admin_only
+def delete_user(user_id):
+    user = User.query.get_or_404(user_id)
+    if user.id == current_user.id:
+        flash('Nemůžete smazat sami sebe.', 'error')
+        return redirect(url_for('users'))
+    db.session.delete(user)
+    db.session.commit()
+    flash('Uživatel byl smazán.', 'success')
+    return redirect(url_for('users'))
+ 
+ 
 if __name__ == '__main__':
-    app.run(debug=os.environ.get('FLASK_DEBUG') == '1')
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1', port=int(os.environ.get('PORT', 5001)))

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nový uživatel | Admin</title>
+</head>
+<body>
+
+    <a href="{{ url_for('users') }}">← Zpět na uživatele</a>
+    <h1>Nový uživatel</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div>
+            <label for="username">Uživatelské jméno</label>
+            <input type="text" id="username" name="username" required>
+        </div>
+
+        <div>
+            <label for="email">E-mail</label>
+            <input type="email" id="email" name="email" required>
+        </div>
+
+        <div>
+            <label for="password">Heslo (minimálně 8 znaků)</label>
+            <input type="password" id="password" name="password" minlength="8" required>
+        </div>
+
+        <div>
+            <label for="role">Role</label>
+            <select id="role" name="role">
+                <option value="teacher">Učitel</option>
+                <option value="admin">Administrátor</option>
+            </select>
+        </div>
+
+        <div>
+            <button type="submit">Vytvořit uživatele</button>
+            <a href="{{ url_for('users') }}">Zrušit</a>
+        </div>
+    </form>
+
+</body>
+</html>

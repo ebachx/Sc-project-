@@ -130,3 +130,28 @@ Nově je potřeba Flask-WTF (pip install flask-wtf). Na serveru je nutné nastav
 
 Šablony
 Nové soubory jsou home.html a station_list.html. Upravoval jsem login, dashboard, new_station, edit_station, categories, new_category a edit_category (přidán CSRF token, u dashboardu a edit_station i obsah). V station_detail a scan je přidaný odkaz zpět. Styly zatím nemáme, ty se udělají až na konec.
+
+
+
+
+
+
+Správa uživatelů
+V administraci je teď nová sekce Uživatelé (/admin/users), kterou vidí jen admin. Dá se tam vytvořit nový účet učitele nebo admina, zadá se jméno, e-mail, heslo a role. Heslo musí mít aspoň 8 znaků a hlídá se, aby se neopakovalo uživatelské jméno ani e-mail. Uživatele jde i smazat, jen sám sebe smazat nejde. Dřív se učitelé dali vytvořit jen přes init_db.py.
+
+Změna hesla
+Každý přihlášený uživatel, tedy admin i učitel, si může změnit vlastní heslo na /admin/password. Je potřeba zadat současné heslo a pak dvakrát to nové. Odkaz je na dashboardu.
+
+Video a odkazy u stanoviště
+Ve formuláři stanoviště je nové pole pro odkaz na video. YouTube a Vimeo se na stránce stanoviště přehrají přímo ve vloženém přehrávači, odkaz na soubor .mp4 nebo .webm se zobrazí přes značku video a jakýkoliv jiný odkaz se ukáže jako obyčejný odkaz. Nahrávání videosouborů přímo na server zatím nemáme, jen odkazy.
+Ke stanovišti jde taky přidat libovolně mnoho odkazů (název a adresa), v úpravě se dají zase mazat. Přijímají se jen adresy začínající na http:// nebo https://, takže nejde podstrčit třeba javascript: odkaz.
+Kvůli odkazům je v models.py nový model StationLink a ve Station nový sloupec video_url.
+
+Pořadí a hlavní fotka
+Ve formulářích je pole Pořadí ve výpisu (order), podle kterého se řadí stanoviště. U fotek v úpravě jde vybrat, která je hlavní. Na stránce stanoviště se teď pod ostatními informacemi ukazuje i galerie dalších fotek, dřív návštěvník viděl jen tu hlavní.
+
+Migrace databáze
+Protože přibyl sloupec a tabulka, je potřeba jednou spustit python migrate.py. Přidá sloupec video_url a vytvoří tabulku station_link, stávající data zůstanou. Druhé spuštění nic nerozbije. Na čisté databázi stačí init_db.py.
+
+Šablony
+Nové soubory jsou users.html, new_user.html a change_password.html. Upravil jsem dashboard (odkazy na Uživatele a Změnit heslo), new_station, edit_station a station_detail. Styly pořád nemáme, ty se udělají až na konec.

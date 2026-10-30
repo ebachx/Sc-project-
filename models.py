@@ -1,3 +1,6 @@
+import re
+from urllib.parse import urlparse, parse_qs
+
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -52,6 +55,7 @@ class Station(db.Model):
     projects = db.Column(db.Text)
     contact_person = db.Column(db.String(200))
     contact_email = db.Column(db.String(120))
+    video_url = db.Column(db.String(500))
     qr_code = db.Column(db.String(64), unique=True)
     is_active = db.Column(db.Boolean, default=True)
     order = db.Column(db.Integer, default=0)
@@ -62,6 +66,9 @@ class Station(db.Model):
     )
     images = db.relationship(
         'StationImage', backref='station', lazy=True, cascade='all, delete-orphan'
+    )
+    links = db.relationship(
+        'StationLink', backref='station', lazy=True, cascade='all, delete-orphan'
     )
 
     @property
@@ -80,6 +87,32 @@ class Station(db.Model):
         else:
             return f'{self.floor}. patro'
 
+    @property
+    def video_embed_url(self):
+        if not self.video_url:
+            return None
+        parsed = urlparse(self.video_url)
+        host = parsed.netloc.lower().replace('www.', '')
+        if host == 'youtu.be':
+            video_id = parsed.path.lstrip('/')
+            if re.fullmatch(r'[\w-]+', video_id):
+                return f'https://www.youtube.com/embed/{video_id}'
+        if host in ('youtube.com', 'm.youtube.com'):
+            video_id = parse_qs(parsed.query).get('v', [''])[0]
+            if re.fullmatch(r'[\w-]+', video_id):
+                return f'https://www.youtube.com/embed/{video_id}'
+        if host == 'vimeo.com':
+            video_id = parsed.path.lstrip('/')
+            if video_id.isdigit():
+                return f'https://player.vimeo.com/video/{video_id}'
+        return None
+
+    @property
+    def video_is_file(self):
+        if not self.video_url:
+            return False
+        return urlparse(self.video_url).path.lower().endswith(('.mp4', '.webm', '.ogg'))
+
     def __repr__(self):
         return f'<Station {self.name}>'
 
@@ -91,3 +124,10 @@ class StationImage(db.Model):
     caption = db.Column(db.String(255))
     is_primary = db.Column(db.Boolean, default=False)
     uploaded_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class StationLink(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    station_id = db.Column(db.Integer, db.ForeignKey('station.id'), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    url = db.Column(db.String(500), nullable=False)

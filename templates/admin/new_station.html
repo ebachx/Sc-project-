@@ -32,6 +32,11 @@
         </div>
 
         <div>
+            <label for="order">Pořadí ve výpisu</label>
+            <input type="number" id="order" name="order" value="0">
+        </div>
+
+        <div>
             <label for="room_number">Číslo místnosti</label>
             <input type="text" id="room_number" name="room_number">
         </div>
@@ -62,6 +67,22 @@
         </div>
 
         <div>
+            <label for="video_url">Odkaz na video (YouTube, Vimeo nebo přímý odkaz na .mp4)</label>
+            <input type="url" id="video_url" name="video_url" placeholder="https://">
+        </div>
+
+        <div>
+            <label>Odkazy</label>
+            <div id="new-links">
+                <div>
+                    <input type="text" name="new_link_title" placeholder="Název odkazu">
+                    <input type="url" name="new_link_url" placeholder="https://">
+                </div>
+            </div>
+            <button type="button" onclick="addLinkRow()">+ Další odkaz</button>
+        </div>
+
+        <div>
             <label>Kategorie</label>
             <div>
                 {% for category in all_categories %}
@@ -84,6 +105,14 @@
         </div>
 
     </form>
+
+    <script>
+        function addLinkRow() {
+            var row = document.querySelector('#new-links div').cloneNode(true);
+            row.querySelectorAll('input').forEach(function (input) { input.value = ''; });
+            document.getElementById('new-links').appendChild(row);
+        }
+    </script>
 
 </body>
 </html>
