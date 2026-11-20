@@ -131,3 +131,45 @@ class StationLink(db.Model):
     station_id = db.Column(db.Integer, db.ForeignKey('station.id'), nullable=False)
     title = db.Column(db.String(200), nullable=False)
     url = db.Column(db.String(500), nullable=False)
+
+
+class Floor(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    level = db.Column(db.Integer, default=0)
+    plan_image = db.Column(db.String(255))
+    width = db.Column(db.Integer, default=1000)
+    height = db.Column(db.Integer, default=700)
+    elements = db.relationship(
+        'MapElement', backref='floor', lazy=True, cascade='all, delete-orphan'
+    )
+
+
+class MapElement(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    floor_id = db.Column(db.Integer, db.ForeignKey('floor.id'), nullable=False)
+    station_id = db.Column(db.Integer, db.ForeignKey('station.id'))
+    kind = db.Column(db.String(20), nullable=False)
+    label = db.Column(db.String(100))
+    icon = db.Column(db.String(16))
+    x = db.Column(db.Float, nullable=False)
+    y = db.Column(db.Float, nullable=False)
+    width = db.Column(db.Float, default=0)
+    height = db.Column(db.Float, default=0)
+    x2 = db.Column(db.Float, default=0)
+    y2 = db.Column(db.Float, default=0)
+    station = db.relationship('Station', backref='map_elements')
+
+    def to_dict(self):
+        return {
+            'kind': self.kind,
+            'x': self.x or 0,
+            'y': self.y or 0,
+            'width': self.width or 0,
+            'height': self.height or 0,
+            'x2': self.x2 or 0,
+            'y2': self.y2 or 0,
+            'label': self.label or '',
+            'icon': self.icon or '',
+            'station_id': self.station_id
+        }

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa školy | Admin</title>
+</head>
+<body>
+
+    <a href="{{ url_for('admin') }}">← Zpět na přehled</a>
+    <h1>Mapa školy</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <a href="{{ url_for('floor_form') }}">+ Nové patro</a>
+    <a href="{{ url_for('school_map') }}">Zobrazit mapu návštěvníkům</a>
+
+    <table border="1">
+        <thead>
+            <tr>
+                <th>Název</th>
+                <th>Patro (číslo)</th>
+                <th>Plán</th>
+                <th>Prvků na mapě</th>
+                <th>Akce</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for floor in floors %}
+                <tr>
+                    <td>{{ floor.name }}</td>
+                    <td>{{ floor.level }}</td>
+                    <td>{% if floor.plan_image %}Nahraný{% else %}Bez plánu{% endif %}</td>
+                    <td>{{ floor.elements|length }}</td>
+                    <td>
+                        <a href="{{ url_for('map_editor', floor_id=floor.id) }}">Editor mapy</a>
+                        <a href="{{ url_for('floor_form', floor_id=floor.id) }}">Nastavení</a>
+                        <form method="POST" action="{{ url_for('delete_floor', floor_id=floor.id) }}" onsubmit="return confirm('Opravdu smazat patro i s místnostmi?')">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit">Smazat</button>
+                        </form>
+                    </td>
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="5">Zatím nebylo vytvořeno žádné patro.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+</body>
+</html>

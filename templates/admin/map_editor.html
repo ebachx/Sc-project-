@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>Editor mapy | Admin</title>
+</head>
+<body>
+
+    <a href="{{ url_for('floors') }}">← Zpět na mapu školy</a>
+    <a href="{{ url_for('floor_form', floor_id=floor.id) }}">Nastavení patra (podkladový obrázek, rozměry)</a>
+    <h1>Editor mapy: {{ floor.name }}</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div id="toolbar">
+        <button type="button" data-tool="select" aria-pressed="true">Výběr (V)</button>
+        <button type="button" data-tool="room" aria-pressed="false">Místnost (R)</button>
+        <button type="button" data-tool="wall" aria-pressed="false">Zeď (W)</button>
+        <button type="button" data-tool="marker" aria-pressed="false">Značka (M)</button>
+        <select id="new-icon">
+            {% for icon, name in icons %}
+                <option value="{{ icon }}">{{ icon }} {{ name }}</option>
+            {% endfor %}
+        </select>
+        <button type="button" data-tool="text" aria-pressed="false">Text (T)</button>
+        <label><input type="checkbox" id="snap" checked> Mřížka</label>
+        <button type="button" id="undo" disabled>Zpět</button>
+        <button type="button" id="redo" disabled>Znovu</button>
+        <button type="button" id="zoom-out">−</button>
+        <button type="button" id="zoom-in">+</button>
+        <button type="button" id="zoom-reset">Celé plátno</button>
+        <button type="button" id="save-map">Uložit mapu</button>
+        <span id="status"></span>
+    </div>
+
+    <p>Aktivní nástroj: <span id="tool-name">Výběr</span></p>
+
+    <div id="panel">
+        <p id="selection-info">Nic není vybráno.</p>
+
+        <div>
+            <label for="el-label">Popisek</label>
+            <input type="text" id="el-label" maxlength="100" disabled>
+        </div>
+
+        <div>
+            <label for="el-station">Stanoviště</label>
+            <select id="el-station" disabled>
+                <option value="">bez stanoviště</option>
+                {% for station in stations %}
+                    <option value="{{ station.id }}">{{ station.name }}{% if station.room_number %} ({{ station.room_number }}){% endif %}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label for="el-icon">Ikona</label>
+            <select id="el-icon" disabled>
+                {% for icon, name in icons %}
+                    <option value="{{ icon }}">{{ icon }} {{ name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <button type="button" id="el-delete" disabled>Smazat vybraný prvek</button>
+    </div>
+
+    <svg id="canvas" viewBox="0 0 {{ floor.width }} {{ floor.height }}" width="100%">
+        {% if floor.plan_image %}
+            <image href="{{ url_for('static', filename='uploads/' + floor.plan_image) }}" x="0" y="0" width="{{ floor.width }}" height="{{ floor.height }}"/>
+        {% else %}
+            <rect x="0" y="0" width="{{ floor.width }}" height="{{ floor.height }}" fill="white"/>
+        {% endif %}
+        <rect id="grid" x="0" y="0" width="{{ floor.width }}" height="{{ floor.height }}" fill="none" pointer-events="none"/>
+        <rect x="0" y="0" width="{{ floor.width }}" height="{{ floor.height }}" fill="none" stroke="black" pointer-events="none"/>
+        <g id="elements"></g>
+        <g id="handles"></g>
+    </svg>
+
+    <ul>
+        <li>Místnost a zeď se kreslí tažením myši. Se Shiftem je zeď přesně vodorovná nebo svislá.</li>
+        <li>Prvek vyberete kliknutím, přesunete tažením a velikost měníte za kroužky v rozích.</li>
+        <li>Plátno posunete tažením prázdného místa (nebo mezerníkem či prostředním tlačítkem), kolečkem myši přibližujete.</li>
+        <li>Delete smaže vybraný prvek, Ctrl+Z vrací změnu zpět, Ctrl+Y ji obnoví, Esc zruší výběr.</li>
+        <li>Změny se ukládají až tlačítkem Uložit mapu.</li>
+    </ul>
+
+    <script>
+        window.mapConfig = {{ config|tojson }};
+    </script>
+    <script src="{{ url_for('static', filename='map_shared.js') }}"></script>
+    <script src="{{ url_for('static', filename='map_editor.js') }}"></script>
+
+</body>
+</html>

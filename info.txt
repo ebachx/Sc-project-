@@ -155,3 +155,57 @@ Protože přibyl sloupec a tabulka, je potřeba jednou spustit python migrate.py
 
 Šablony
 Nové soubory jsou users.html, new_user.html a change_password.html. Upravil jsem dashboard (odkazy na Uživatele a Změnit heslo), new_station, edit_station a station_detail. Styly pořád nemáme, ty se udělají až na konec.
+
+
+
+
+
+Technická dokumentace - 20. 11.
+
+Personalizace a doporučená trasa
+Návštěvník si na stránce /interests vybere zájmové kategorie a systém mu podle nich sestaví trasu po škole na stránce /route. Výběr, navštívená stanoviště a poslední naskenovaný kód se ukládají do session, takže se nikdo nemusí registrovat. Po naskenování QR kódu se stanoviště uloží jako aktuální poloha a rovnou se označí jako navštívené. Navštívené stanoviště jde označit i zrušit ručně (POST /visited/<id>) a celou trasu jde smazat přes /route/reset.
+Trasa se skládá z aktivních stanovišť, která mají aspoň jednu z vybraných kategorií. Začíná se patrem, kde návštěvník právě je, potom se jde na nejbližší patra. V rámci patra se bere vždy nejbližší další stanoviště podle souřadnic na mapě školy. Pokud stanoviště na mapě ještě není, řadí se podle pole order a čísla místnosti. Logika je v novém souboru routing.py. Na stránce stanoviště je teď odkaz Zobrazit na mapě a poznámka, když stanoviště odpovídá zájmům návštěvníka.
+
+Mapa školy
+Mapa se skládá z pater (model Floor) a prvků na nich (model MapElement). Prvek má typ: místnost (obdélník), zeď (úsečka), značka (ikona jako vchod, schody, WC) a text. Místnost nebo značku jde přiřadit ke stanovišti, barva se pak bere z první kategorie stanoviště. Číslo patra u Floor odpovídá poli floor u stanovišť. Podkladový obrázek plánu je nepovinný, mapu jde nakreslit od nuly.
+
+Přidané routy
+GET /map
+Veřejná mapa pro návštěvníky. Umí přepínat patra, zvýraznit stanoviště (?station=) a když se přijde z trasy, sama se na stanoviště přiblíží. Pod mapou je seznam stanovišť jako záloha, kdyby nefungoval JavaScript.
+
+GET /admin/map
+Přehled pater (jen admin).
+
+GET/POST /admin/map/floor/new a /admin/map/floor/<id>/edit
+Vytvoření a nastavení patra (název, číslo patra, podkladový obrázek, rozměry plátna). Obrázek se kontroluje přes Pillow, jestli je to opravdu obrázek. Rozměry plátna se převezmou z obrázku. Při výměně obrázku se všechny prvky přepočítají podle nové velikosti.
+
+POST /admin/map/floor/<id>/delete
+Smazání patra včetně prvků i podkladového souboru.
+
+GET /admin/map/floor/<id>/editor
+Samotný editor mapy.
+
+POST /admin/map/floor/<id>/elements
+Uložení všech prvků patra v JSON. Server kontroluje typ prvku, souřadnice (musí být uvnitř plátna), minimální velikost, konečná čísla a maximálně 500 prvků. Při chybě se nic neuloží a zůstanou původní data. CSRF token se posílá v hlavičce X-CSRFToken.
+
+Editor mapy
+Editor je v souborech static/map_editor.js a static/map_shared.js. Obsahuje nástroje Výběr, Místnost, Zeď, Značka a Text. Prvky se kreslí tažením myši, přesouvají se tažením a velikost se mění za kroužky v rozích. Je tam přichytávání k mřížce, přibližování kolečkem, posun plátna, vrácení a obnovení změn (Ctrl+Z, Ctrl+Y), mazání klávesou Delete a klávesové zkratky pro nástroje. Se Shiftem je zeď přesně vodorovná nebo svislá. Před odchodem s neuloženými změnami se zobrazí upozornění.
+Vykreslování je sdílené, stejný kód z map_shared.js kreslí mapu v editoru i návštěvníkům. Návštěvníkům navíc funguje přiblížení, posun prstem a štípnutí na mobilu a klepnutí na místnost otevře stanoviště.
+
+Nové soubory
+routing.py, static/map_shared.js, static/map_editor.js
+interests.html, route.html, school_map.html
+floors.html, floor_form.html, map_editor.html
+
+Upravené soubory
+app.py, models.py, migrate.py, home.html, station_detail.html, dashboard.html
+
+Databáze
+Přibyly tabulky floor a map_element. Smazání stanoviště mapu nerozbije, prvek zůstane na mapě a jen se zruší vazba na stanoviště. Spuštěním python migrate.py se tabulky vytvoří a případné staré místnosti z první verze mapy (tabulka map_room) se převedou do map_element, potom se stará tabulka smaže.
+
+Další informace
+Původní první verze mapy s jednoduchými obdélníky (model MapRoom) byla nahrazena tímto editorem.
+Mapu spravuje jen admin, učitel k ní přístup nemá.
+Editor je určený pro práci s myší na počítači, mapa pro návštěvníky je upravená pro mobil.
+Pro kontrolu nahraných obrázků je potřeba knihovna Pillow.
+Styly zatím nejsou, v SVG jsou jen atributy fill a stroke, bez kterých by prvky nebyly vidět.

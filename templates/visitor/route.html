@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moje trasa</title>
+</head>
+<body>
+    <a href="{{ url_for('index') }}">← Hlavní stránka</a>
+    <h1>Moje trasa</h1>
+
+    {% if not chosen %}
+        <p>Zatím nemáte vybrané žádné zájmy.</p>
+        <a href="{{ url_for('interests') }}">Vybrat zájmy</a>
+    {% else %}
+        <p>
+            Vybrané zájmy:
+            {% for category in chosen %}
+                {{ category.icon }} {{ category.name }}{% if not loop.last %}, {% endif %}
+            {% endfor %}
+            <a href="{{ url_for('interests') }}">Změnit</a>
+        </p>
+
+        {% if current %}
+            <p>Naposledy naskenováno: {{ current.name }} ({{ current.floor_label }})</p>
+        {% endif %}
+
+        {% if next_station %}
+            <p>
+                Další zastávka:
+                <a href="{{ url_for('station_detail', station_id=next_station.id) }}">{{ next_station.name }}</a>
+                ({{ next_station.floor_label }}, místnost {{ next_station.room_number }})
+                <a href="{{ url_for('school_map', station=next_station.id) }}">Na mapě</a>
+            </p>
+        {% elif route %}
+            <p>Prošli jste všechna doporučená stanoviště.</p>
+        {% endif %}
+
+        <ol>
+            {% for station in route %}
+                <li>
+                    <a href="{{ url_for('station_detail', station_id=station.id) }}">{{ station.name }}</a>
+                    {% if station.id in visited %}(navštíveno){% endif %}
+                    <br>
+                    {{ station.floor_label }}, místnost {{ station.room_number }}
+                    | shoda se zájmy: {{ matches[station.id] }} z {{ chosen|length }}
+                    <br>
+                    <a href="{{ url_for('school_map', station=station.id) }}">Na mapě</a>
+                    <form method="POST" action="{{ url_for('toggle_visited', station_id=station.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit">{% if station.id in visited %}Zrušit označení{% else %}Označit jako navštívené{% endif %}</button>
+                    </form>
+                </li>
+            {% else %}
+                <li>Pro vybrané zájmy zatím nejsou žádná stanoviště.</li>
+            {% endfor %}
+        </ol>
+
+        <form method="POST" action="{{ url_for('reset_route') }}" onsubmit="return confirm('Opravdu začít znovu?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit">Začít znovu</button>
+        </form>
+    {% endif %}
+
+    <nav>
+        <a href="{{ url_for('school_map') }}">Mapa školy</a>
+        <a href="{{ url_for('scan') }}">Naskenovat QR kód</a>
+        <a href="{{ url_for('station_list') }}">Seznam stanovišť</a>
+    </nav>
+</body>
+</html>

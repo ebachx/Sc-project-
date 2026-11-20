@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if floor %}Nastavení patra{% else %}Nové patro{% endif %} | Admin</title>
+</head>
+<body>
+
+    <a href="{{ url_for('floors') }}">← Zpět na mapu školy</a>
+    <h1>{% if floor %}Nastavení patra{% else %}Nové patro{% endif %}</h1>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div>
+            <label for="name">Název patra</label>
+            <input type="text" id="name" name="name" value="{{ floor.name if floor else '' }}" required>
+        </div>
+
+        <div>
+            <label for="level">Číslo patra (0 = Přízemí, -1 = Suterén, stejně jako u stanovišť)</label>
+            <input type="number" id="level" name="level" value="{{ floor.level if floor else 0 }}">
+        </div>
+
+        <div>
+            <label for="plan_image">Podkladový obrázek (nepovinné, nahrajte plán nebo kreslete od nuly v editoru)</label>
+            <input type="file" id="plan_image" name="plan_image" accept="image/*">
+            {% if floor and floor.plan_image %}
+                <div>
+                    <img src="{{ url_for('static', filename='uploads/' + floor.plan_image) }}" width="200"><br>
+                    <label>
+                        <input type="checkbox" name="remove_plan"> Odstranit podkladový obrázek
+                    </label>
+                </div>
+            {% endif %}
+        </div>
+
+        <div>
+            <label for="width">Šířka plátna</label>
+            <input type="number" id="width" name="width" value="{{ floor.width if floor else 1000 }}" min="200" max="5000" {% if floor and floor.plan_image %} readonly {% endif %}>
+        </div>
+
+        <div>
+            <label for="height">Výška plátna</label>
+            <input type="number" id="height" name="height" value="{{ floor.height if floor else 700 }}" min="200" max="5000" {% if floor and floor.plan_image %} readonly {% endif %}>
+        </div>
+
+        <p>Pokud nahrajete obrázek, rozměry plátna se převezmou z obrázku. Při výměně obrázku se prvky na mapě přepočítají podle nové velikosti.</p>
+
+        <div>
+            <button type="submit">Uložit</button>
+            <a href="{{ url_for('floors') }}">Zrušit</a>
+        </div>
+    </form>
+
+</body>
+</html>

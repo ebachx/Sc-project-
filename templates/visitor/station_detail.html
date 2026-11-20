@@ -38,6 +38,10 @@
     <div class="header">
         <h1>{{ station.name }}</h1>
         <div class="floor-tag">{{ station.floor_label }} • Místnost {{ station.room_number }}</div>
+        <p><a href="{{ url_for('school_map', station=station.id) }}">Zobrazit na mapě</a></p>
+        {% if matches_interests %}
+            <p>★ Toto stanoviště odpovídá vašim zájmům.</p>
+        {% endif %}
         <div style="margin-top: 10px;">
             {% for cat in station.categories %}
                 <span class="badge" style="background-color: {{ cat.color }}">

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mapa školy</title>
+</head>
+<body>
+    <a href="{{ url_for('index') }}">← Hlavní stránka</a>
+    <h1>Mapa školy</h1>
+
+    {% if not floor %}
+        <p>Mapa školy zatím není k dispozici.</p>
+    {% else %}
+        <nav>
+            {% for f in floors %}
+                {% if f.id == floor.id %}
+                    <strong>{{ f.name }}</strong>
+                {% else %}
+                    <a href="{{ url_for('school_map', floor=f.id) }}">{{ f.name }}</a>
+                {% endif %}
+            {% endfor %}
+        </nav>
+
+        {% if highlight_station %}
+            <p>Zvýrazněno: {{ highlight_station.name }} ({{ highlight_station.floor_label }})</p>
+        {% endif %}
+
+        <div>
+            <button type="button" id="zoom-out">−</button>
+            <button type="button" id="zoom-in">+</button>
+            <button type="button" id="zoom-reset">Celé patro</button>
+        </div>
+
+        <svg id="map" viewBox="0 0 {{ floor.width }} {{ floor.height }}" width="100%">
+            {% if floor.plan_image %}
+                <image href="{{ url_for('static', filename='uploads/' + floor.plan_image) }}" x="0" y="0" width="{{ floor.width }}" height="{{ floor.height }}"/>
+            {% else %}
+                <rect x="0" y="0" width="{{ floor.width }}" height="{{ floor.height }}" fill="white"/>
+            {% endif %}
+            <rect x="0" y="0" width="{{ floor.width }}" height="{{ floor.height }}" fill="none" stroke="black" pointer-events="none"/>
+            <g id="elements"></g>
+        </svg>
+
+        <h2>Stanoviště na této mapě</h2>
+        <ul>
+            {% for item in listing %}
+                <li>
+                    {% if item.number %}{{ item.number }}. {% endif %}
+                    <a href="{{ item.url }}">{{ item.name }}</a>
+                </li>
+            {% else %}
+                <li>Na této mapě zatím nejsou žádná stanoviště.</li>
+            {% endfor %}
+        </ul>
+
+        <script>
+            window.mapData = {{ data|tojson }};
+        </script>
+        <script src="{{ url_for('static', filename='map_shared.js') }}"></script>
+        <script>
+            const data = window.mapData;
+            const svg = document.getElementById('map');
+            const view = SchoolMap.createView(svg, data.width, data.height);
+
+            SchoolMap.draw(document.getElementById('elements'), data.elements, {
+                stations: data.stations,
+                numbers: data.numbers,
+                highlightId: data.highlight,
+                fontSize: SchoolMap.fontSizeFor(data.width),
+                link: true
+            });
+            SchoolMap.enableNavigation(svg, view);
+
+            const target = data.elements.find(item =>
+                item.station_id && item.station_id === data.highlight && (item.kind === 'room' || item.kind === 'marker')
+            );
+            if (target) {
+                const point = SchoolMap.center(target);
+                view.focusOn(point.x, point.y, 2);
+            }
+
+            function zoomBy(factor) {
+                const state = view.state;
+                view.zoom(factor, state.x + state.w / 2, state.y + state.h / 2);
+            }
+
+            document.getElementById('zoom-in').addEventListener('click', () => zoomBy(1.4));
+            document.getElementById('zoom-out').addEventListener('click', () => zoomBy(1 / 1.4));
+            document.getElementById('zoom-reset').addEventListener('click', () => view.reset());
+        </script>
+    {% endif %}
+
+    <nav>
+        <a href="{{ url_for('my_route') }}">Moje trasa</a>
+        <a href="{{ url_for('scan') }}">Naskenovat QR kód</a>
+        <a href="{{ url_for('station_list') }}">Seznam stanovišť</a>
+    </nav>
+</body>
+</html>

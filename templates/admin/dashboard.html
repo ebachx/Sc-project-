@@ -14,6 +14,7 @@
         {% if current_user.is_admin %}
             <a href="{{ url_for('categories') }}">Kategorie</a>
             <a href="{{ url_for('users') }}">Uživatelé</a>
+            <a href="{{ url_for('floors') }}">Mapa školy</a>
         {% endif %}
         <a href="{{ url_for('change_password') }}">Změnit heslo</a>
         <a href="{{ url_for('admin_logout') }}">Odhlásit ({{ current_user.username }})</a>

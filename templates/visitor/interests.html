@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moje zájmy</title>
+</head>
+<body>
+    <a href="{{ url_for('index') }}">← Hlavní stránka</a>
+    <h1>Vyberte své zájmy</h1>
+    <p>Podle výběru vám sestavíme doporučenou trasu po škole.</p>
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {% for category in categories %}
+            <div>
+                <label>
+                    <input type="checkbox" name="categories" value="{{ category.id }}" {% if category.id in selected %} checked {% endif %}>
+                    {{ category.icon }} {{ category.name }}
+                </label>
+                {% if category.description %}
+                    <br><small>{{ category.description }}</small>
+                {% endif %}
+            </div>
+        {% else %}
+            <p>Zatím nejsou k dispozici žádné kategorie.</p>
+        {% endfor %}
+
+        <br>
+        <button type="submit">Zobrazit trasu</button>
+    </form>
+</body>
+</html>
