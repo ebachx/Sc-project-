@@ -1,7 +1,7 @@
-
 """
-Inicializace databáze a vytvoření ukázkových dat.
-Spusťte: python init_db.py
+Naplnění databáze ukázkovými daty.
+Nejdřív spusťte: flask db upgrade
+Potom: python init_db.py
 """
 import os
 import sys
@@ -9,14 +9,17 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from app import app
+from sqlalchemy import inspect
+
 from models import db, User, Category, Station
 import uuid
 
 
 def init_db():
     with app.app_context():
-        db.create_all()
-        print("✓ Tabulky vytvořeny.")
+        if not inspect(db.engine).has_table('user'):
+            print("Tabulky v databázi neexistují. Nejdřív spusťte: flask db upgrade")
+            return
 
         if not User.query.filter_by(username='admin').first():
             admin = User(username='admin', email='admin@skola.cz', role='admin')

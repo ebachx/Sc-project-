@@ -209,3 +209,13 @@ Mapu spravuje jen admin, učitel k ní přístup nemá.
 Editor je určený pro práci s myší na počítači, mapa pro návštěvníky je upravená pro mobil.
 Pro kontrolu nahraných obrázků je potřeba knihovna Pillow.
 Styly zatím nejsou, v SVG jsou jen atributy fill a stroke, bez kterých by prvky nebyly vidět.
+
+
+
+Technická dokumentace - 1. 12.
+
+Databáze a migrace
+Adresa databáze se bere z DATABASE_URL (bez ní zůstává SQLite), mysql:// se automaticky převádí na mysql+pymysql:// a přibyla ochrana proti výpadkům spojení. Místo vlastního migrate.py jsem nasadil Flask-Migrate (flask db migrate a flask db upgrade).
+
+Chybové stránky
+Přidal jsem obsluhu chyb 400, 403, 404, 405, 413 a 500 přes jednu společnou šablonu error.html.

@@ -6,21 +6,30 @@ from urllib.parse import urlparse
  
 from flask import Flask, render_template, request, redirect, url_for, flash, send_file, abort, session, jsonify
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
-from flask_wtf.csrf import CSRFProtect
+from flask_migrate import Migrate
+from flask_wtf.csrf import CSRFProtect, CSRFError
 from functools import wraps
 import qrcode
+from dotenv import load_dotenv
 from PIL import Image
  
 from models import db, User, Category, Station, StationImage, StationLink, Floor, MapElement
 from routing import build_route, match_count
  
+load_dotenv()
+ 
 app = Flask(__name__)
  
+MAX_UPLOAD_MB = 16
 basedir = os.path.abspath(os.path.dirname(__file__))
+database_url = os.environ.get('DATABASE_URL')
+if database_url and database_url.startswith('mysql://'):
+    database_url = database_url.replace('mysql://', 'mysql+pymysql://', 1)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'tajne-heslo-pro-vyvoj')
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'database.db')
+app.config['SQLALCHEMY_DATABASE_URI'] = database_url or 'sqlite:///' + os.path.join(basedir, 'database.db')
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {'pool_pre_ping': True, 'pool_recycle': 280}
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
+app.config['MAX_CONTENT_LENGTH'] = MAX_UPLOAD_MB * 1024 * 1024
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
  
@@ -41,6 +50,7 @@ MARKER_ICONS = [
 MARKER_ICON_VALUES = [icon for icon, name in MARKER_ICONS]
  
 db.init_app(app)
+migrate = Migrate(app, db, render_as_batch=True)
 CSRFProtect(app)
  
 login_manager = LoginManager()
@@ -48,6 +58,31 @@ login_manager.init_app(app)
 login_manager.login_view = 'admin_login' 
  
 os.makedirs(os.path.join(basedir, 'static', 'uploads'), exist_ok=True)
+ 
+ERROR_PAGES = {
+    400: ('Neplatný požadavek', 'Požadavek se nepodařilo zpracovat. Načtěte stránku znovu a zkuste to ještě jednou.'),
+    403: ('Přístup odepřen', 'K této stránce nemáte oprávnění.'),
+    404: ('Stránka nenalezena', 'Hledaná stránka neexistuje nebo byla odstraněna.'),
+    405: ('Akce není povolena', 'Tato adresa nepodporuje požadovanou akci.'),
+    413: ('Soubor je příliš velký', f'Nahrávaná data překročila povolený limit {MAX_UPLOAD_MB} MB.'),
+    500: ('Chyba serveru', 'Něco se pokazilo. Zkuste to prosím za chvíli znovu.')
+}
+ 
+ 
+def show_error(error):
+    code = getattr(error, 'code', None) or 500
+    title, message = ERROR_PAGES.get(code, ERROR_PAGES[500])
+    if isinstance(error, CSRFError):
+        message = 'Platnost formuláře vypršela. Načtěte stránku znovu a odešlete ho ještě jednou.'
+    if code == 500:
+        db.session.rollback()
+    if request.is_json:
+        return jsonify(ok=False, error=message), code
+    return render_template('errors/error.html', code=code, title=title, message=message), code
+ 
+ 
+for error_code in ERROR_PAGES:
+    app.register_error_handler(error_code, show_error)
  
  
 @login_manager.user_loader
